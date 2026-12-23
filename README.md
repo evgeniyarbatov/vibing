@@ -2,126 +2,54 @@
 
 [![tests](https://github.com/evgeniyarbatov/vibing/actions/workflows/tests.yml/badge.svg)](https://github.com/evgeniyarbatov/vibing/actions/workflows/tests.yml)
 
-Press the **right Option key** to start recording. Press it again to stop. Your speech is transcribed, cleaned up, and copied to the clipboard — all locally, no cloud needed.
+Speak, and get clean text on your Mac clipboard. Transcription and clean-up run locally with Whisper and Ollama, so nothing leaves your machine.
+
+Press **Enter** in the terminal to start recording and again to stop. The text is ready to paste when the terminal shows `Done.`
 
 Inspired by [Vibing](https://vibingjustspeakit.github.io/Vibing/).
 
-## Pipeline
-
-```
-mic → raw WAV → ffmpeg loudnorm → whisper small → ollama mistral-nemo → clipboard
-```
-
-| Step | Tool | Output |
-|------|------|--------|
-| Record | sounddevice (Python) | `data/raw-audio/TIMESTAMP.wav` |
-| Normalize | ffmpeg `loudnorm` | `data/normalized-audio/TIMESTAMP.wav` |
-| Transcribe | faster-whisper `small` | `data/raw-transcript/TIMESTAMP.txt` |
-| Clean up | ollama `mistral-nemo` | `data/clean-transcript/TIMESTAMP.txt` |
-| Deliver | pbcopy | clipboard |
-
----
-
-## Prerequisites
-
-### 1. ffmpeg
-
-```bash
-brew install ffmpeg
-```
-
-### 2. faster-whisper
-
-```bash
-pip install faster-whisper
-```
-
-The first transcription downloads the `small` model (~244 MB) automatically.
-
-### 3. Ollama + mistral-nemo
-
-```bash
-# Install ollama
-brew install ollama
-
-# Pull the model
-ollama pull mistral-nemo
-
-# Start the server
-ollama serve
-```
-
-### 4. Python 3.10+
-
-```bash
-brew install python
-```
-
----
-
-## Configuration
-
-Edit **`config.json`** in the project root. Changes take effect on the next restart.
-
-```json
-{
-  "ollama_model": "mistral-nemo",
-  "ollama_prompt": "Clean up this voice transcription. ... {transcription}",
-  "output_dir": "~/Documents/vibing"
-}
-```
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `ollama_model` | `mistral-nemo` | Any model available in your local ollama (`ollama list`) |
-| `ollama_prompt` | *(see file)* | Prompt sent to ollama. Must contain `{transcription}` — that placeholder is replaced with the raw whisper output |
-| `output_dir` | `~/Documents/vibing` | Root for all four output subdirectories. Relative paths are resolved from the project root; absolute paths are used as-is |
-
 ## Quick start
 
+Needs macOS and [uv](https://docs.astral.sh/uv/).
+
 ```bash
+brew install ffmpeg ollama
+ollama serve                # leave running in another terminal
+ollama pull mistral-nemo
 make run
 ```
 
-Runs the recorder in your terminal. Log output appears in real time and is also written to `logs/recorder.log`. Press **right Option** to start/stop recording. Stop with `Ctrl-C`.
+`make run` installs the Python packages. The first transcription also downloads the Whisper `small` model.
 
-### Grant Accessibility access (required)
+Already have audio files? Set `recordings_dir` in `config.json` and run `make process`.
 
-`pynput` needs the Accessibility permission to read global keyboard events.
+## How it works
 
-1. Open **System Settings → Privacy & Security → Accessibility**.
-2. Click **+** and add `.venv/bin/python3` inside this project directory.
-   - If running from Terminal, add **Terminal** (or iTerm2) instead.
+```
+mic → raw WAV → ffmpeg loudnorm → Whisper → Ollama → clipboard + saved .txt
+```
 
-Without this step the key listener silently does nothing.
+Files, folders and failure behaviour: [docs/architecture.md](docs/architecture.md).
 
-### Makefile targets
+## Configuration
 
-| Command | What it does |
-|---------|-------------|
-| `make setup` | Create virtualenv and install Python dependencies |
-| `make run` | Start the recorder in the foreground |
-| `make test` | Run the test suite |
+Edit `config.json`; changes apply on the next start.
 
-## Usage
-
-| Action | Gesture |
-|--------|---------|
-| Start recording | Tap right Option key once |
-| Stop recording | Tap right Option key again |
-
-The cleaned transcript is always saved to `data/clean-transcript/` even if you use the clipboard version.
+| Key | Set to | Meaning |
+|---|---|---|
+| `whisper_model` | `small` | faster-whisper model |
+| `ollama_model` | `mistral-nemo` | Model that cleans up the text |
+| `ollama_model_russian` | `qwen3` (default) | Model used when the text contains Cyrillic |
+| `ollama_prompt` | built in | Clean-up prompt; must contain `{transcription}` |
+| `output_dir` | `~/Documents/voice-notes` | Where transcripts and temporary audio go |
+| `recordings_dir` | `~/Documents/voice-notes/raw-audio` | Folder that `make process` reads |
 
 ## Troubleshooting
 
-### No key events detected
-→ Accessibility permission not granted. See [Grant Accessibility access](#grant-accessibility-access-required).
+- **Nothing is recorded:** allow your terminal under System Settings → Privacy & Security → Microphone.
+- **Connection refused:** start Ollama with `ollama serve`.
+- **Anything else:** see `logs/recorder.log`.
 
-### faster-whisper import error
-→ Run `pip install faster-whisper` (or `make setup`) and make sure your virtualenv is active.
+## License
 
-### ollama connection refused
-→ Start ollama: `ollama serve` or install it as a service via `brew services start ollama`.
-
-### First transcription is slow
-→ Whisper downloads the `small` model (~244 MB) on first use. Subsequent runs are fast.
+[MIT](LICENSE)
