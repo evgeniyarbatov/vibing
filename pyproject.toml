@@ -46,3 +46,6 @@ exclude = "^\\.claude/"
 [[tool.mypy.overrides]]
 module = ["sounddevice.*", "faster_whisper.*"]
 ignore_missing_imports = true
+
+[tool.vulture]
+ignore_names = ["side_effect", "target", "time_info"]
